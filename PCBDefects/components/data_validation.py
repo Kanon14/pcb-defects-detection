@@ -1,10 +1,15 @@
-import os, sys
+import sys
 import shutil
-from ewasteDetection.logger import logging
-from ewasteDetection.exception import AppException
-from ewasteDetection.entity.config_entity import DataValidationConfig
-from ewasteDetection.entity.artifacts_entity import (DataIngestionArtifact,
+import logging
+from pathlib import Path
+
+from PCBDefects.exception import AppException
+from PCBDefects.entity.config_entity import DataValidationConfig
+from PCBDefects.entity.artifacts_entity import (DataIngestionArtifact,
                                                     DataValidationArtifact)
+
+
+logger = logging.getLogger(__name__)
 
 
 class DataValidation:
@@ -39,22 +44,20 @@ class DataValidation:
         :raises AppException: If an error occurs during the validation process.
         """
         try:
-            validation_status = None
-            
-            all_files = os.listdir(self.data_ingestion_artifact.feature_store_path)
-            
-            for file in all_files:
-                if file not in self.data_validation_config.required_file_list:
-                    validation_status = False
-                    os.makedirs(self.data_validation_config.data_validation_dir, exist_ok=True)
-                    with open(self.data_validation_config.valid_status_file_dir, 'w') as f:
-                        f.write(f"Validation status: {validation_status}")
-                else:
-                    validation_status = True
-                    os.makedirs(self.data_validation_config.data_validation_dir, exist_ok=True)
-                    with open(self.data_validation_config.valid_status_file_dir, 'w') as f:
-                        f.write(f"Validation status: {validation_status}")
-                        
+            feature_store_path = Path(self.data_ingestion_artifact.feature_store_path)
+            required_entries = set(self.data_validation_config.required_file_list)
+            available_entries = {entry.name for entry in feature_store_path.iterdir()}
+            missing_entries = sorted(required_entries - available_entries)
+            validation_status = not missing_entries
+
+            validation_directory = Path(self.data_validation_config.data_validation_dir)
+            validation_directory.mkdir(parents=True, exist_ok=True)
+            status_file = Path(self.data_validation_config.valid_status_file_dir)
+            status_message = f"Validation status: {validation_status}"
+            if missing_entries:
+                status_message += f"\nMissing required entries: {', '.join(missing_entries)}"
+            status_file.write_text(status_message, encoding="utf-8")
+
             return validation_status
             
         except Exception as e:
@@ -68,18 +71,18 @@ class DataValidation:
         :return: DataValidationArtifact containing the validation status.
         :raises AppException: If an error occurs during the validation process.
         """
-        logging.info("Entered initiate_data_validation method of DataValidation class")
+        logger.info("Entered initiate_data_validation method of DataValidation class")
         try:
             status = self.validate_all_files_exist()
             data_validation_artifact = DataValidationArtifact(
                 validation_status=status
             )
             
-            logging.info("Exited initiate_data_validation method of DataValidation class")
-            logging.info(f"Data Validation artifact: {data_validation_artifact}")
+            logger.info("Exited initiate_data_validation method of DataValidation class")
+            logger.info("Data validation artifact: %s", data_validation_artifact)
             
             if status:
-                shutil.copy(self.data_ingestion_artifact.data_zip_file_path, os.getcwd())
+                shutil.copy2(self.data_ingestion_artifact.data_zip_file_path, Path.cwd() / "data.zip")
                 
             return data_validation_artifact
         
