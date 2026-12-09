@@ -1,5 +1,4 @@
 import sys
-import shutil
 import logging
 from pathlib import Path
 
@@ -81,9 +80,6 @@ class DataValidation:
             logger.info("Exited initiate_data_validation method of DataValidation class")
             logger.info("Data validation artifact: %s", data_validation_artifact)
             
-            if status:
-                shutil.copy2(self.data_ingestion_artifact.data_zip_file_path, Path.cwd() / "data.zip")
-                
             return data_validation_artifact
         
         except Exception as e:

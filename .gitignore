@@ -222,3 +222,12 @@ models/
 
 # Results
 results/
+
+# Training downloads and generated artifacts
+/artifacts/
+/data.zip
+/log/
+
+# Local package cache used for offline development
+.uv-cache/
+.yolo-config/
